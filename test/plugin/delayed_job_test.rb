@@ -8,6 +8,8 @@ class RorVsWild::Plugin::DelayedJobTest < Minitest::Test
   include RorVsWild::AgentHelper
 
   class SampleJob
+    attr_accessor :max_attempts
+
     def initialize(arg)
       @arg = arg
     end
@@ -60,6 +62,17 @@ class RorVsWild::Plugin::DelayedJobTest < Minitest::Test
     backend = SampleBackend.new
     backend.attempts = 2
     backend.payload_object = SampleJob.new(false)
+    assert_raises { backend.invoke_job }
+    assert(agent.current_execution.error)
+  end
+
+  def test_attempt_threshold_capped_at_final_attempt
+    @agent = initialize_agent(job_attempt_threshold: {SampleJob.name => 10})
+    agent.expects(:queue_job)
+    backend = SampleBackend.new
+    backend.attempts = 2
+    backend.payload_object = job = SampleJob.new(false)
+    job.max_attempts = 3
     assert_raises { backend.invoke_job }
     assert(agent.current_execution.error)
   end

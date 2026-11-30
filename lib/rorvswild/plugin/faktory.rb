@@ -16,7 +16,15 @@ module RorVsWild
         name = (custom && custom["wrapped"]) || job["jobtype"]
         # Faktory omits failure on the first run, then sets failure.retry_count to 0 on the first retry.
         attempt = (failure = job["failure"]) ? failure["retry_count"].to_i + 2 : 1
-        RorVsWild.agent.measure_job(name, parameters: job["args"], attempt: attempt, &block)
+        RorVsWild.agent.measure_job(name, parameters: job["args"], attempt: attempt, max_attempts: max_attempts(job), &block)
+      end
+
+      def max_attempts(job)
+        case job["retry"]
+        when Integer then job["retry"] > 0 ? job["retry"] + 1 : 1
+        when false then 1
+        else 26 # Faktory default
+        end
       end
     end
   end

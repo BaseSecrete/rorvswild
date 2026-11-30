@@ -61,6 +61,31 @@ class RorVsWild::Plugin::FaktoryTest < Minitest::Test
     assert(agent.current_execution.error)
   end
 
+  def test_attempt_threshold_skipped_when_retry_disabled
+    @agent = initialize_agent(job_attempt_threshold: {SampleFaktoryJob.name => 5})
+    agent.expects(:queue_job)
+    Faktory.worker_middleware.add(RorVsWild::Plugin::Faktory)
+
+    job = SampleFaktoryJob.new
+    payload = sample_payload("args" => [false], "retry" => false)
+
+    assert_raises { Faktory.worker_middleware.invoke(job, payload) { job.perform(*payload["args"]) } }
+    assert(agent.current_execution.error)
+  end
+
+  def test_attempt_threshold_capped_at_final_attempt
+    @agent = initialize_agent(job_attempt_threshold: {SampleFaktoryJob.name => 10})
+    agent.expects(:queue_job)
+    Faktory.worker_middleware.add(RorVsWild::Plugin::Faktory)
+
+    job = SampleFaktoryJob.new
+    # retry: 2 => 3 total attempts; final attempt has failure.retry_count 1
+    payload = sample_payload("args" => [false], "retry" => 2, "failure" => {"retry_count" => 1})
+
+    assert_raises { Faktory.worker_middleware.invoke(job, payload) { job.perform(*payload["args"]) } }
+    assert(agent.current_execution.error)
+  end
+
   private
 
   def sample_payload(overrides = {})

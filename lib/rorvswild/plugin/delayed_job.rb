@@ -19,7 +19,8 @@ module RorVsWild
                 job_name, job_args = job.name, job.payload_object
               end
               attempt = (job.attempts || 0) + 1 # attempts is the number of prior failures
-              RorVsWild.agent.measure_job(job_name, parameters: job_args, attempt: attempt) { block.call(job) }
+              max_attempts = job.max_attempts || Delayed::Worker.max_attempts
+              RorVsWild.agent.measure_job(job_name, parameters: job_args, attempt: attempt, max_attempts: max_attempts) { block.call(job) }
             end
           end
         end

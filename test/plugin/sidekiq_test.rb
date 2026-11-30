@@ -65,5 +65,24 @@ class RorVsWild::Plugin::SidekiqTest < Minitest::Test
     assert_raises { middleware.call(SampleJob.new, item, "default") { raise "boom" } }
     assert(agent.current_execution.error)
   end
+
+  def test_attempt_threshold_skipped_when_retry_disabled
+    @agent = initialize_agent(job_attempt_threshold: {SampleJob.name => 5})
+    agent.expects(:queue_job)
+    middleware = RorVsWild::Plugin::Sidekiq.new
+    item = {"class" => SampleJob.name, "args" => [false], "retry" => false}
+    assert_raises { middleware.call(SampleJob.new, item, "default") { raise "boom" } }
+    assert(agent.current_execution.error)
+  end
+
+  def test_attempt_threshold_capped_at_final_attempt
+    @agent = initialize_agent(job_attempt_threshold: {SampleJob.name => 10})
+    agent.expects(:queue_job)
+    middleware = RorVsWild::Plugin::Sidekiq.new
+    # retry: 2 => 3 total attempts; final attempt has retry_count 1
+    item = {"class" => SampleJob.name, "args" => [false], "retry" => 2, "retry_count" => 1}
+    assert_raises { middleware.call(SampleJob.new, item, "default") { raise "boom" } }
+    assert(agent.current_execution.error)
+  end
 end
 

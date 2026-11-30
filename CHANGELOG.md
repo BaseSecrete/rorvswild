@@ -9,6 +9,8 @@
     !ruby/regexp '/BarJob/': 5
   ```
   Supported by Active Job, Sidekiq, Delayed Job, and Faktory.
+  The threshold is ignored when the job does not retry, and otherwise
+  capped at the final attempt so the last failure is always reported.
 
 ## 1.12.2 (2026-10-02)
 

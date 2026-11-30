@@ -100,14 +100,14 @@ module RorVsWild
       end
     end
 
-    def measure_job(name, parameters: nil, attempt: nil, &block)
+    def measure_job(name, parameters: nil, attempt: nil, max_attempts: nil, &block)
       return measure_section(name, &block) if current_execution # For recursive jobs
       return block.call if ignored_job?(name)
       start_execution(Execution::Job.new(name, parameters))
       begin
         block.call
       rescue Exception => ex
-        current_execution.add_exception(ex) if !attempt || !muted_job_error?(name, attempt)
+        current_execution.add_exception(ex) if !attempt || !muted_job_error?(name, attempt, max_attempts)
         raise
       ensure
         stop_execution
@@ -168,8 +168,10 @@ module RorVsWild
       config[:ignore_exceptions].any? { |str_or_regex| str_or_regex === class_name }
     end
 
-    def muted_job_error?(name, attempt)
+    def muted_job_error?(name, attempt, max_attempts)
+      return false if max_attempts && max_attempts <= 1
       if threshold = @job_attempt_thresholds.find { |str_or_regex, _| str_or_regex === name }&.last
+        threshold = max_attempts if max_attempts && max_attempts < threshold
         attempt < threshold
       else
         false
